@@ -1,0 +1,101 @@
+<UserControl x:Class="DeskBar.Settings.LookPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="Tile" TargetType="ListBoxItem">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Id}" />
+            <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="B" BorderThickness="2" BorderBrush="Transparent" CornerRadius="11" Padding="3" Margin="0,0,6,6"><ContentPresenter /></Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Bar.Line}" /></Trigger>
+                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Bar.Accent}" /></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+    <StackPanel>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource H2}" Text="Theme" Margin="0,0,0,12" />
+                <ListBox ItemsSource="{Binding Themes}" SelectedItem="{Binding SelectedTheme}" Background="Transparent" BorderThickness="0" ItemContainerStyle="{StaticResource Tile}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="PassWheel">
+                    <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="5" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <Border Height="66" CornerRadius="8" Background="{Binding Surface}" BorderBrush="{DynamicResource Bar.Line}" BorderThickness="1">
+                                    <Grid Margin="7">
+                                        <Border Height="16" CornerRadius="4" VerticalAlignment="Top" Background="{Binding Bar}" BorderBrush="{DynamicResource Bar.Line}" BorderThickness="1">
+                                            <Grid Margin="5,0">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Ellipse Width="6" Height="6" Fill="{Binding Accent}" /><Ellipse Width="6" Height="6" Margin="3,0" Fill="{Binding Text}" /><Ellipse Width="6" Height="6" Fill="{Binding Sub}" />
+                                                </StackPanel>
+                                                <Border Width="18" Height="4" CornerRadius="2" HorizontalAlignment="Right" Background="{Binding Text}" />
+                                            </Grid>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Left">
+                                            <Border Width="50" Height="5" CornerRadius="2" Background="{Binding Text}" HorizontalAlignment="Left" />
+                                            <Border Width="34" Height="4" CornerRadius="2" Background="{Binding Sub}" Margin="0,4,0,0" HorizontalAlignment="Left" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Style="{StaticResource Body}" Text="{Binding Name}" FontSize="12" HorizontalAlignment="Center" Margin="0,5,0,2" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource H2}" Text="Accent color" />
+                <TextBlock Style="{StaticResource Note}" Text="T uses the theme's own color. W follows Windows." Margin="0,2,0,10" />
+                <ListBox ItemsSource="{Binding Accents}" SelectedItem="{Binding Accent}" Background="Transparent" BorderThickness="0" PreviewMouseWheel="PassWheel">
+                    <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ListBox.ItemsPanel>
+                    <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource Tile}">
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Tip}" />
+                            <Setter Property="ToolTip" Value="{Binding Tip}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ListBoxItem">
+                                        <Border x:Name="B" BorderThickness="2" BorderBrush="Transparent" CornerRadius="20" Padding="3" Margin="0,0,5,0"><ContentPresenter /></Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsSelected" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Bar.Text}" /></Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Border Width="28" Height="28" CornerRadius="14" Background="{Binding Fill}">
+                                <TextBlock Text="{Binding Letter}" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="200" /><ColumnDefinition /><ColumnDefinition Width="56" /></Grid.ColumnDefinitions>
+                <Grid.RowDefinitions><RowDefinition Height="38" /><RowDefinition Height="38" /><RowDefinition Height="38" /></Grid.RowDefinitions>
+                <TextBlock Style="{StaticResource Body}" Text="Height" />
+                <Slider Grid.Column="1" Minimum="32" Maximum="72" SmallChange="1" LargeChange="4" IsSnapToTickEnabled="True" TickFrequency="2" Value="{Binding Height}" AutomationProperties.Name="Height" />
+                <TextBlock Grid.Column="2" Style="{StaticResource Body}" HorizontalAlignment="Right" Text="{Binding Height, StringFormat={}{0:0} px}" />
+                <TextBlock Grid.Row="1" Style="{StaticResource Body}" Text="Opacity" />
+                <Slider Grid.Row="1" Grid.Column="1" Maximum="100" SmallChange="1" LargeChange="10" Value="{Binding Opacity}" AutomationProperties.Name="Opacity" />
+                <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource Body}" HorizontalAlignment="Right" Text="{Binding Opacity, StringFormat={}{0:0}%}" />
+                <TextBlock Grid.Row="2" Style="{StaticResource Body}" Text="Blur what is behind the bar" />
+                <CheckBox Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Right" Style="{StaticResource Switch}" IsChecked="{Binding Blur}" AutomationProperties.Name="Blur" />
+            </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>

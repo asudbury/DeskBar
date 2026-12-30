@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/DeskBar.Sdk/DeskBar.Sdk.csproj" />
+  <Project Path="src/DeskBar/DeskBar.csproj" />
+  <Project Path="plugins/FocusTimer/FocusTimer.csproj" />
+</Solution>

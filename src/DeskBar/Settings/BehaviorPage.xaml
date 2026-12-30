@@ -1,0 +1,57 @@
+<UserControl x:Class="DeskBar.Settings.BehaviorPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <ListBox DockPanel.Dock="Right" Style="{StaticResource Segments}" ItemsSource="{Binding Shapes}" DisplayMemberPath="Label" SelectedItem="{Binding Shape}" AutomationProperties.Name="Shape" />
+                <StackPanel>
+                    <TextBlock Style="{StaticResource H2}" Text="Shape" />
+                    <TextBlock Style="{StaticResource Note}" Text="A dock is only as wide as its items." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <ListBox DockPanel.Dock="Right" Style="{StaticResource Segments}" ItemsSource="{Binding Edges}" DisplayMemberPath="Label" SelectedItem="{Binding Edge}" AutomationProperties.Name="Screen edge" />
+                <StackPanel>
+                    <TextBlock Style="{StaticResource H2}" Text="Screen edge" />
+                    <TextBlock Style="{StaticResource Note}" Text="Each display can have its own on the Displays page." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding ReserveSpace}" IsEnabled="{Binding CanReserve}" AutomationProperties.Name="Reserve space" />
+                <StackPanel>
+                    <TextBlock Style="{StaticResource H2}" Text="Reserve space" />
+                    <TextBlock Style="{StaticResource Note}" Text="Maximized windows stop at the bar instead of going under it. Not used with auto-hide." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding AutoHide}" AutomationProperties.Name="Auto-hide" />
+                <StackPanel>
+                    <TextBlock Style="{StaticResource H2}" Text="Auto-hide" />
+                    <TextBlock Style="{StaticResource Note}" Text="Move the pointer to the screen edge to bring the bar back." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding HideOnFullscreen}" AutomationProperties.Name="Hide for full-screen apps" />
+                <StackPanel>
+                    <TextBlock Style="{StaticResource H2}" Text="Hide for full-screen apps" />
+                    <TextBlock Style="{StaticResource Note}" Text="Only on the display the game or video is on." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Border Style="{StaticResource Card}">
+            <DockPanel>
+                <CheckBox DockPanel.Dock="Right" Style="{StaticResource Switch}" IsChecked="{Binding StartWithWindows}" AutomationProperties.Name="Start with Windows" />
+                <TextBlock Style="{StaticResource H2}" Text="Start with Windows" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

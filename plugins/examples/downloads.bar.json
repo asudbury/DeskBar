@@ -1,0 +1,8 @@
+{
+  // A button that opens a folder. Glyphs: https://learn.microsoft.com/windows/apps/design/style/segoe-fluent-icons-font
+  "name": "Downloads",
+  "glyph": "\uE896",
+  "tooltip": "Open Downloads",
+  "command": "%USERPROFILE%\\Downloads",
+  "zone": "left"
+}

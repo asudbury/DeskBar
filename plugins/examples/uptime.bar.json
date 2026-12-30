@@ -1,0 +1,9 @@
+{
+  // Shows the first line a program prints, refreshed on an interval.
+  "name": "Uptime",
+  "glyph": "\uE823",
+  "tooltip": "Time since Windows started",
+  "textCommand": "pwsh.exe",
+  "textArguments": "-NoProfile -Command \"$t=[TimeSpan]::FromMilliseconds([Environment]::TickCount64); 'Up {0}d {1}h {2}m' -f $t.Days,$t.Hours,$t.Minutes\"",
+  "intervalSeconds": 60
+}

@@ -1,0 +1,41 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{json,yml,csproj,props,slnx,md}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+csharp_new_line_before_open_brace = all
+csharp_preserve_single_line_blocks = true
+csharp_preserve_single_line_statements = true
+dotnet_sort_system_directives_first = true
+dotnet_style_require_accessibility_modifiers = omit_if_default:warning
+
+dotnet_diagnostic.IDE0005.severity = warning  # unused usings
+dotnet_diagnostic.IDE0051.severity = warning  # unused private member
+dotnet_diagnostic.IDE0052.severity = warning  # private member never read
+dotnet_diagnostic.IDE0055.severity = warning  # formatting
+dotnet_diagnostic.IDE0059.severity = warning  # unused assignment
+dotnet_diagnostic.IDE0161.severity = warning  # file-scoped namespace
+
+# Interop: DllImport is kept because the signatures use structs LibraryImport cannot marshal
+dotnet_diagnostic.SYSLIB1054.severity = none
+dotnet_diagnostic.CA1838.severity = none
+# Win32 result codes that make no difference to what happens next
+dotnet_diagnostic.CA1806.severity = none
+# Types are owned by WPF or the app for its whole life, or disposed on exit
+dotnet_diagnostic.CA1001.severity = none
+# View models: instance members are needed for binding
+dotnet_diagnostic.CA1822.severity = none

@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Private=false: DeskBar supplies the SDK at run time, so do not ship a copy -->
+    <ProjectReference Include="..\..\src\DeskBar.Sdk\DeskBar.Sdk.csproj" Private="false" />
+  </ItemGroup>
+</Project>

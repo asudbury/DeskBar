@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <Description>A modular desktop toolbar for every display</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WinForms is only used for the tray icon; keep its names out of scope -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Using Include="DeskBar.Sdk" />
+    <Using Include="DeskBar.Core" />
+    <Using Include="System.IO" />
+    <Resource Include="app.ico" />
+    <ProjectReference Include="..\DeskBar.Sdk\DeskBar.Sdk.csproj" />
+  </ItemGroup>
+</Project>
