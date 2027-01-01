@@ -18,6 +18,8 @@ sealed class FlyoutWindow : Window
     const double Shadow = 16;
     // Only one panel is open at a time, apart from the one an item in the "more" panel opens.
     static FlyoutWindow? _current;
+    // The item whose panel closed because the focus went elsewhere, and when.
+    static (FrameworkElement? Anchor, DateTime Time) _lostFocus;
 
     readonly Window? _bar; // null when opened by a shortcut, in the middle of the screen
     readonly FrameworkElement? _anchor;
@@ -42,7 +44,10 @@ sealed class FlyoutWindow : Window
         // From an item in the "more" panel: that panel stays open behind it.
         var host = GetWindow(anchor) as FlyoutWindow;
         var open = host is null ? _current : host._child;
-        var same = open?._anchor == anchor || (host is not null && host._justClosed == anchor);
+        // When a screen reader or similar tool presses an item, its panel loses the focus and closes just before the press arrives.
+        var closedByThis = host is null && _lostFocus.Anchor == anchor && DateTime.UtcNow - _lostFocus.Time < TimeSpan.FromMilliseconds(400);
+        _lostFocus = default;
+        var same = closedByThis || open?._anchor == anchor || (host is not null && host._justClosed == anchor);
         open?.Dismiss();
         if (host is not null) host._justClosed = null;
         if (same) return;
@@ -89,7 +94,12 @@ sealed class FlyoutWindow : Window
         border.SetResourceReference(Border.BackgroundProperty, "Bar.Flyout");
         border.SetResourceReference(Border.BorderBrushProperty, ThemeKeys.Line);
         Content = border;
-        Deactivated += (_, _) => { if (_child is null) Dismiss(); };
+        Deactivated += (_, _) =>
+        {
+            if (_child is not null || _closing) return;
+            if (_host is null) _lostFocus = (_anchor, DateTime.UtcNow);
+            Dismiss();
+        };
         // A click on the item that opened a flyout first takes the focus, which closes it; the click should then not open it again.
         PreviewMouseDown += (_, _) => { if (DateTime.UtcNow - _closedAt > TimeSpan.FromMilliseconds(250)) _justClosed = null; };
         KeyDown += (_, e) =>

@@ -49,9 +49,11 @@ function Check($name, [scriptblock]$test, $seconds = 10) {
   do { if (& $test) { Write-Host "PASS  $name"; return }; Start-Sleep -Milliseconds 300 } while ((Get-Date) -lt $end)
   Write-Host "FAIL  $name"; $failures.Add($name)
 }
+# Only real windows: the settings window also shows the text "DeskBar".
 function Windows($title) {
   $c = [System.Windows.Automation.AndCondition]::new(
     [System.Windows.Automation.PropertyCondition]::new($auto::ProcessIdProperty, $app.Id),
+    [System.Windows.Automation.PropertyCondition]::new($auto::ControlTypeProperty, [System.Windows.Automation.ControlType]::Window),
     [System.Windows.Automation.PropertyCondition]::new($auto::NameProperty, $title))
   $auto::RootElement.FindFirst('Descendants', $c)
 }
