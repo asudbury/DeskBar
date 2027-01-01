@@ -15,6 +15,7 @@
     <Using Include="DeskBar.Core" />
     <Using Include="System.IO" />
     <Resource Include="app.ico" />
+    <PackageReference Include="Ical.Net" Version="5.2.4" />
     <ProjectReference Include="..\DeskBar.Sdk\DeskBar.Sdk.csproj" />
   </ItemGroup>
 </Project>

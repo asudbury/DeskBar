@@ -21,8 +21,10 @@ public static class ThemeKeys
 /// <summary>Small helpers that produce elements matching the rest of the bar.</summary>
 public static class Ui
 {
+    /// <summary>Windows 11's icon font, with the Windows 10 one as a fallback.</summary>
     public static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
+    /// <summary>An icon: one character of the icon font. The brush is a key from <see cref="ThemeKeys"/>.</summary>
     public static TextBlock Glyph(string glyph, double size = 15, string brush = ThemeKeys.Text)
     {
         var t = new TextBlock
@@ -37,6 +39,7 @@ public static class Ui
         return t;
     }
 
+    /// <summary>A text in a theme color, cut off with "…" if it is too long.</summary>
     public static TextBlock Text(string text, double size = 12.5, string brush = ThemeKeys.Text, bool bold = false)
     {
         var t = new TextBlock
@@ -51,7 +54,9 @@ public static class Ui
         return t;
     }
 
+    /// <summary>Elements side by side. Note that this replaces the margin of every element but the first.</summary>
     public static StackPanel Row(double gap, params UIElement[] children) => Stack(Orientation.Horizontal, gap, children);
+    /// <summary>Elements below each other. Note that this replaces the margin of every element but the first.</summary>
     public static StackPanel Column(double gap, params UIElement[] children) => Stack(Orientation.Vertical, gap, children);
 
     static StackPanel Stack(Orientation o, double gap, UIElement[] children)

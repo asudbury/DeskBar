@@ -11,7 +11,12 @@ namespace DeskBar.Items;
 [BarItem("weather", "Weather", Description = "Current weather and a five-day forecast", Glyph = "\uE753")]
 public sealed class WeatherItem : BarItem
 {
-    readonly TextBlock _glyph = Ui.Glyph("\uE753", 16), _text = Ui.Text("", 12.5);
+    readonly TextBlock _glyph = Ui.Glyph("\uE753", 16), _text = Ui.Text("", 14, bold: true);
+    // The details: sky over place, then high and low over feels-like and wind.
+    readonly TextBlock _sky = Ui.Text("", 10.5), _place = Ui.Text("", 10.5, ThemeKeys.SubText);
+    readonly TextBlock _range = Ui.Text("", 10.5), _feel = Ui.Text("", 10.5, ThemeKeys.SubText);
+    StackPanel? _details;
+    // Looks every minute; WeatherService only asks the internet every 15 minutes.
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMinutes(1) };
     Button? _view;
     WeatherReport? _report;
@@ -22,13 +27,17 @@ public sealed class WeatherItem : BarItem
     [
         new TextSetting("city", "City, for example Leeds or Paris, France", ""),
         new ChoiceSetting("unit", "Temperature", "°C", "°C", "°F"),
+        new ToggleSetting("details", "Show details on the bar", true),
     ];
 
     public override FrameworkElement CreateView()
     {
         _city = Context.GetString("city").Trim();
         _fahrenheit = Context.GetString("unit", "°C") == "°F";
-        _view = Ui.Button(Ui.Row(8, _glyph, _text), "Weather", () =>
+        _place.MaxWidth = 110;
+        _details = Ui.Row(12, Ui.Column(0, _sky, _place), Ui.Column(0, _range, _feel));
+        _details.Visibility = Visibility.Collapsed; // until there is something to show
+        _view = Ui.Button(Ui.Row(8, _glyph, _text, _details), "Weather", () =>
         {
             if (_city.Length == 0 || _report is null) Context.OpenItemSettings();
             else Context.ShowFlyout(_view!, Flyout);
@@ -46,6 +55,7 @@ public sealed class WeatherItem : BarItem
         return _view;
     }
 
+    /// <summary>Shows the latest weather. If that fails, the last one stays.</summary>
     async Task Refresh()
     {
         if (_busy) return;
@@ -57,6 +67,11 @@ public sealed class WeatherItem : BarItem
             _report = report;
             _glyph.Text = Glyph(report.Code, report.IsDay);
             _text.Text = $"{report.Temperature:0}°";
+            _sky.Text = Describe(report.Code);
+            _place.Text = report.Place.Split(',')[0];
+            _range.Text = $"High {report.Days[0].High:0}°  Low {report.Days[0].Low:0}°";
+            _feel.Text = $"Feels {report.FeelsLike:0}°  Wind {report.Wind:0} {report.WindUnit}";
+            if (Context.GetBool("details", true)) _details!.Visibility = Visibility.Visible;
             _view!.ToolTip = $"{report.Place}: {Describe(report.Code)}, {report.Temperature:0}°";
             System.Windows.Automation.AutomationProperties.SetName(_view, (string)_view.ToolTip);
         }
@@ -69,6 +84,7 @@ public sealed class WeatherItem : BarItem
         finally { _busy = false; }
     }
 
+    /// <summary>The weather now, then today and the four days after it.</summary>
     StackPanel Flyout()
     {
         var r = _report!;
@@ -100,6 +116,7 @@ public sealed class WeatherItem : BarItem
     }
 
     // WMO weather codes
+    // https://open-meteo.com/en/docs lists them. Glyph gives the icon and Describe the words.
     static string Glyph(int code, bool day) => code switch
     {
         0 or 1 => day ? "\uE706" : "\uE708",
@@ -132,8 +149,10 @@ public sealed class WeatherItem : BarItem
     }
 }
 
+/// <summary>The forecast for one day.</summary>
 sealed record WeatherDay(DateTime Date, int Code, double High, double Low);
 
+/// <summary>Everything shown, in the units asked for.</summary>
 sealed record WeatherReport(string Place, double Temperature, double FeelsLike, double Humidity, double Wind, string WindUnit, int Code, bool IsDay, List<WeatherDay> Days);
 
 sealed class CityNotFoundException(string city) : InvalidOperationException($"No city called \"{city}\" was found");
@@ -143,6 +162,7 @@ static class WeatherService
 {
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
     static readonly string[] PlaceFields = ["country", "country_code", "admin1", "admin2"];
+    // By city and unit. Keeps the request itself, so displays asking at the same moment share it.
     static readonly Dictionary<(string, bool), (DateTime Until, Task<WeatherReport> Task)> Cache = [];
 
     public static Task<WeatherReport> Get(string city, bool fahrenheit)
@@ -154,6 +174,7 @@ static class WeatherService
         return task;
     }
 
+    /// <summary>Finds the city's position, then asks for the weather there.</summary>
     static async Task<WeatherReport> Load(string city, bool fahrenheit)
     {
         // The search takes a plain name; anything after a comma picks between places with that name.
@@ -181,6 +202,7 @@ static class WeatherService
             Now("relative_humidity_2m"), Now("wind_speed_10m"), fahrenheit ? "mph" : "km/h", (int)Now("weather_code"), Now("is_day") > 0, days);
     }
 
+    /// <summary>Gets a web address as JSON.</summary>
     static async Task<JsonDocument> Fetch(string url)
     {
         using var response = await Http.GetAsync(url);

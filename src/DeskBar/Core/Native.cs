@@ -3,6 +3,7 @@ using System.Text;
 
 namespace DeskBar.Core;
 
+/// <summary>A Windows rectangle in physical pixels. Right and Bottom are just outside it.</summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct RECT
 {
@@ -12,13 +13,22 @@ public struct RECT
     public readonly bool Contains(POINT p) => p.X >= Left && p.X < Right && p.Y >= Top && p.Y < Bottom;
 }
 
+/// <summary>A point in physical pixels.</summary>
 [StructLayout(LayoutKind.Sequential)]
 public struct POINT { public int X, Y; }
 
+/// <summary>
+/// Windows functions that .NET and WPF do not offer, with the names and numbers from the Windows headers.
+/// Look any of them up on learn.microsoft.com. Keep field order and sizes as they are: Windows reads this memory directly.
+/// </summary>
 static class Native
 {
+    // Which value GetWindowLongPtr and SetWindowLongPtr work on.
     public const int GWL_STYLE = -16, GWL_EXSTYLE = -20;
-    public const long WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000, WS_EX_NOACTIVATE = 0x08000000;
+    // Extended window styles: tool windows stay out of Alt+Tab, no-activate windows never take the focus,
+    // transparent ones let clicks through.
+    public const long WS_EX_TOOLWINDOW = 0x80, WS_EX_APPWINDOW = 0x40000, WS_EX_NOACTIVATE = 0x08000000, WS_EX_TRANSPARENT = 0x20;
+    // SetWindowPos: what to leave alone.
     public const uint SWP_NOSIZE = 1, SWP_NOMOVE = 2, SWP_NOACTIVATE = 0x10;
     public static readonly IntPtr HWND_TOPMOST = -1;
 
@@ -50,6 +60,10 @@ static class Native
     [DllImport("user32")] public static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
     [DllImport("user32", EntryPoint = "GetClassLongPtrW")] public static extern IntPtr GetClassLongPtr(IntPtr hwnd, int i);
     [DllImport("user32", CharSet = CharSet.Unicode)] public static extern uint RegisterWindowMessage(string s);
+    [DllImport("user32")] public static extern bool AddClipboardFormatListener(IntPtr hwnd);
+    [DllImport("user32")] public static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
+    [DllImport("user32", SetLastError = true)] public static extern bool RegisterHotKey(IntPtr hwnd, int id, uint modifiers, uint key);
+    [DllImport("user32")] public static extern bool UnregisterHotKey(IntPtr hwnd, int id);
     [DllImport("user32")] public static extern bool LockWorkStation();
     [DllImport("user32")] public static extern short GetKeyState(int key);
     [DllImport("user32")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
@@ -107,24 +121,29 @@ static class Native
     /// </summary>
     public static void SetAcrylic(IntPtr hwnd, bool on)
     {
+        // State 4 is acrylic and 0 is none. The color is almost clear, as the theme colors the bar itself.
         var policy = new ACCENTPOLICY { State = on ? 4 : 0, Color = 0x01000000 };
         var size = Marshal.SizeOf(policy);
         var ptr = Marshal.AllocHGlobal(size);
         try
         {
             Marshal.StructureToPtr(policy, ptr, false);
+            // 19 is WCA_ACCENT_POLICY.
             var data = new WINCOMPATTRDATA { Attribute = 19, Data = ptr, Size = size };
             SetWindowCompositionAttribute(hwnd, ref data);
         }
         finally { Marshal.FreeHGlobal(ptr); }
     }
 
+    /// <summary>Presses and releases a key, as if on the keyboard. 2 means key up.</summary>
     public static void PressKey(byte key)
     {
         keybd_event(key, 0, 0, 0);
         keybd_event(key, 0, 2, 0);
     }
 
+    /// <summary>The kind of window, such as "Progman" for the desktop.</summary>
     public static string ClassName(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
+    /// <summary>The window's title; empty if it has none.</summary>
     public static string Title(IntPtr h) { var s = new StringBuilder(512); GetWindowText(h, s, 512); return s.ToString(); }
 }

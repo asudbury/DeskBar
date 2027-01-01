@@ -1,20 +1,19 @@
 <Window x:Class="DeskBar.BarWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:DeskBar"
         Title="DeskBar" WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
         Topmost="True" Background="Transparent" WindowStartupLocation="Manual" Width="400" Height="44"
         FontFamily="Segoe UI Variable Text, Segoe UI" UseLayoutRounding="True" SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display">
+    <!-- Only the frame: the items are added in BarWindow.xaml.cs, because the user decides which there are. -->
     <Border x:Name="Chrome" Background="{DynamicResource Bar.Background}" BorderBrush="{DynamicResource Bar.Line}">
-        <Grid x:Name="Zones" Margin="6,0">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="LeftColumn" Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition x:Name="RightColumn" Width="*" />
-            </Grid.ColumnDefinitions>
-            <StackPanel x:Name="LeftZone" Orientation="Horizontal" HorizontalAlignment="Left" ClipToBounds="True" />
-            <StackPanel x:Name="CenterZone" Grid.Column="1" Orientation="Horizontal" Margin="8,0" />
-            <StackPanel x:Name="RightZone" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" ClipToBounds="True" />
-        </Grid>
+        <!-- ZonePanel expects exactly these four children in this order. -->
+        <local:ZonePanel x:Name="Zones" Margin="6,0">
+            <local:Zone x:Name="LeftZone" ClipToBounds="True" />
+            <local:Zone x:Name="CenterZone" Margin="8,0" />
+            <local:Zone x:Name="RightZone" ClipToBounds="True" />
+            <ContentControl x:Name="More" Focusable="False" VerticalContentAlignment="Center" ClipToBounds="True" />
+        </local:ZonePanel>
     </Border>
 </Window>

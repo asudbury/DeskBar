@@ -4,9 +4,11 @@ using Windows.Media.Control;
 
 namespace DeskBar.Items;
 
+/// <summary>Track and buttons for whatever Windows considers the current player.</summary>
 [BarItem("media", "Now playing", Description = "Track and controls for any media app. Hidden when nothing plays.", Glyph = "\uE8D6")]
 public sealed class MediaItem : BarItem
 {
+    // Windows' list of players. Asked for once and shared by every display.
     static readonly Lazy<Task<GlobalSystemMediaTransportControlsSessionManager>> Manager =
         new(() => GlobalSystemMediaTransportControlsSessionManager.RequestAsync().AsTask());
 
@@ -29,6 +31,7 @@ public sealed class MediaItem : BarItem
         return _view;
     }
 
+    /// <summary>Runs every second. Hides the item when nothing is playing.</summary>
     async void Update()
     {
         if (_busy) return;

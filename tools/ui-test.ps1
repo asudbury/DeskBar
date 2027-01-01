@@ -112,7 +112,7 @@ try {
 
   Press 'DeskBar settings'
   Check 'settings open' { Windows 'DeskBar settings' }
-  foreach ($page in 'Displays', 'Items', 'Appearance', 'Behavior', 'Plugins') {
+  foreach ($page in 'Displays', 'Items', 'Appearance', 'Behavior', 'Shortcuts', 'Plugins') {
     Press $page; Start-Sleep 1
     ShotWindow "settings-$($page.ToLower())" 'DeskBar settings'
   }

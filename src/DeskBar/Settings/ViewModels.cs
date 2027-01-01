@@ -7,12 +7,17 @@ using Microsoft.Win32;
 
 namespace DeskBar.Settings;
 
+// View models: what the settings pages show and change. A property reads from Host.Config. Setting one
+// changes the config and calls the Host method that updates the bars. There is no OK button.
+
+/// <summary>Tells the page that a property changed, so it shows the new value.</summary>
 public abstract class Observable : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
     protected void Raise([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
 }
 
+/// <summary>A value with the words the user sees for it.</summary>
 public sealed record Choice<T>(string Label, T Value)
 {
     // Read out by screen readers
@@ -21,6 +26,7 @@ public sealed record Choice<T>(string Label, T Value)
 
 // ---- Displays ------------------------------------------------------------------------------
 
+/// <summary>One display on the map, which is a scaled-down copy of how they are arranged.</summary>
 public sealed class DisplayVm(MonitorInfo m, double scale, double left, double top) : Observable
 {
     static readonly Choice<BarEdge?>[] AllEdges = [new("Default", null), new("Top", BarEdge.Top), new("Bottom", BarEdge.Bottom)];
@@ -48,6 +54,7 @@ public sealed class DisplayVm(MonitorInfo m, double scale, double left, double t
     }
 }
 
+/// <summary>The Displays page.</summary>
 public sealed class DisplaysVm
 {
     public DisplaysVm()
@@ -56,6 +63,7 @@ public sealed class DisplaysVm
         if (all.Count == 0) return;
         int l = all.Min(m => m.Bounds.Left), t = all.Min(m => m.Bounds.Top);
         double w = all.Max(m => m.Bounds.Right) - l, h = all.Max(m => m.Bounds.Bottom) - t;
+        // Fit all displays in a 620 by 190 map.
         var scale = Math.Min(620 / w, 190 / h);
         MapWidth = w * scale;
         MapHeight = h * scale;
@@ -69,6 +77,7 @@ public sealed class DisplaysVm
 
 // ---- Items ---------------------------------------------------------------------------------
 
+/// <summary>A numbered button that shows or hides an item on one display.</summary>
 public sealed class DisplayChipVm(ItemConfig item, MonitorInfo m) : Observable
 {
     public string Label => m.Number.ToString(System.Globalization.CultureInfo.CurrentCulture);
@@ -86,28 +95,34 @@ public sealed class DisplayChipVm(ItemConfig item, MonitorInfo m) : Observable
     }
 }
 
+/// <summary>One option of an item. Below is a class for each kind, and ItemsPage.xaml has a template for each.</summary>
 public abstract class SettingVm(ItemConfig item, ItemSetting s) : Observable
 {
     public string Label => s.Label;
+    // Null until the user changes it. Saving recreates the item, which then reads the new value.
     protected string? Stored { get => item.Settings.GetValueOrDefault(s.Key); set { item.Settings[s.Key] = value!; Host.RebuildItem(item); } }
 }
 
+/// <summary>A switch.</summary>
 public sealed class ToggleVm(ItemConfig i, ToggleSetting s) : SettingVm(i, s)
 {
     public bool Value { get => bool.TryParse(Stored, out var b) ? b : s.Default; set { Stored = value.ToString(); Raise(); } }
 }
 
+/// <summary>A text box.</summary>
 public sealed class TextVm(ItemConfig i, TextSetting s) : SettingVm(i, s)
 {
     public string Value { get => Stored ?? s.Default; set { Stored = value.Replace("\r", ""); Raise(); } }
 }
 
+/// <summary>A drop-down list.</summary>
 public sealed class ChoiceVm(ItemConfig i, ChoiceSetting s) : SettingVm(i, s)
 {
     public string[] Options => s.Options;
     public string? Value { get => Stored ?? s.Default; set { if (value is null) return; Stored = value; Raise(); } }
 }
 
+/// <summary>One row on the Items page.</summary>
 public sealed class ItemVm : Observable
 {
     // Remembered so a row stays open when the list is rebuilt after a change.
@@ -127,6 +142,7 @@ public sealed class ItemVm : Observable
         (Name, Description, Glyph) = (type.Name, type.Description, type.Glyph);
         try
         {
+            // A copy that is never shown, only to ask which options it has.
             using var item = type.Create();
             Settings = item.Settings.Select(s => (SettingVm)(s switch
             {
@@ -139,6 +155,7 @@ public sealed class ItemVm : Observable
         catch (Exception e) { Log.Write($"Reading settings of {config.Type} failed", e); }
     }
 
+    /// <summary>Unfolds a row the next time the list is built.</summary>
     public static void Expand(ItemConfig item) => Open.Add(item.Id);
 
     public ItemConfig Config { get; }
@@ -148,6 +165,8 @@ public sealed class ItemVm : Observable
     public List<DisplayChipVm> Displays { get; }
     public List<SettingVm> Settings { get; } = [];
     public bool HasSettings => Settings.Count > 0;
+    public string ShownTip => $"Show {Name} on the bar";
+    public bool Shown { get => !Config.Hidden; set { Config.Hidden = !value; Raise(); Host.RebuildItems(); } }
     public bool Expanded
     {
         get => Open.Contains(Config.Id);
@@ -155,6 +174,7 @@ public sealed class ItemVm : Observable
     }
 }
 
+/// <summary>Left, center or right, with its items.</summary>
 public sealed class ZoneVm(BarZone zone, string title)
 {
     public BarZone Zone => zone;
@@ -162,11 +182,13 @@ public sealed class ZoneVm(BarZone zone, string title)
     public ObservableCollection<ItemVm> Items { get; } = [];
 }
 
+/// <summary>The Items page: the three zones, and the gallery of items to add.</summary>
 public sealed class ItemsVm
 {
     public ZoneVm[] Zones { get; } = [new(BarZone.Left, "Left"), new(BarZone.Center, "Center"), new(BarZone.Right, "Right")];
     public ObservableCollection<ItemType> Gallery { get; } = [];
 
+    /// <summary>Builds the lists again; called after every change to the items. Plugins come first in the gallery.</summary>
     public void Refresh()
     {
         foreach (var z in Zones)
@@ -208,6 +230,7 @@ public sealed class ItemsVm
 
 // ---- Look and behavior ---------------------------------------------------------------------
 
+/// <summary>A small preview of a theme.</summary>
 public sealed class ThemeTile(Theme t)
 {
     static SolidColorBrush B(string c) => new(Theme.Parse(c));
@@ -220,8 +243,10 @@ public sealed class ThemeTile(Theme t)
     public Brush Accent => B(t.Accent);
 }
 
+/// <summary>A colored button for an accent color.</summary>
 public sealed record AccentTile(string Value, string Tip, Brush Fill, string Letter);
 
+/// <summary>The Appearance page.</summary>
 public sealed class LookVm : Observable
 {
     public ThemeTile[] Themes { get; } = Theme.All.Select(t => new ThemeTile(t)).ToArray();
@@ -229,6 +254,7 @@ public sealed class LookVm : Observable
 
     public LookVm() => FillAccents();
 
+    /// <summary>Built again when the theme changes, as the first color is the theme's own.</summary>
     void FillAccents()
     {
         Accents.Clear();
@@ -267,15 +293,33 @@ public sealed class LookVm : Observable
 
     public bool Blur { get => Host.Config.Blur; set { Host.Config.Blur = value; Host.ApplyTheme(); Raise(); } }
 
+    public bool Outline { get => Host.Config.Outline; set { Host.Config.Outline = value; Host.ApplyTheme(); Raise(); } }
+
+    public double OutlineStrength
+    {
+        get => Host.Config.OutlineStrength * 100;
+        set { Host.Config.OutlineStrength = value / 100; Host.ApplyTheme(); Raise(); }
+    }
+
     public double Height
     {
         get => Host.Config.Height;
-        set { Host.Config.Height = Math.Round(value); Host.RefreshBars(); Raise(); }
+        set { Host.Config.Height = Math.Round(value); Host.RefreshBars(); Raise(); Raise(nameof(BarHeight)); }
+    }
+
+    public double BarHeight => Host.Config.BarHeight;
+
+    public double FontSize
+    {
+        get => Host.Config.FontScale * 100;
+        set { Host.Config.FontScale = Math.Round(value) / 100; Host.RefreshBars(); Raise(); Raise(nameof(BarHeight)); }
     }
 }
 
+/// <summary>The Behavior page.</summary>
 public sealed class BehaviorVm : Observable
 {
+    // Programs listed here start when this user signs in.
     const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
     public Choice<BarShape>[] Shapes { get; } = [new("Full width", BarShape.Full), new("Floating", BarShape.Floating), new("Dock", BarShape.Dock)];

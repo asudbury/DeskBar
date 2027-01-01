@@ -8,31 +8,44 @@ using System.Windows.Media;
 namespace DeskBar;
 
 /// <summary>The bar on one display.</summary>
+/// <remarks>
+/// Two coordinate systems meet here. WPF sizes are in units of 1/96 inch; Windows positions are in physical
+/// pixels. <see cref="Px"/> converts from the first to the second.
+/// </remarks>
 public partial class BarWindow : Window
 {
+    // Gap around a floating bar, in WPF units.
     const int FloatMargin = 6;
+    // Messages for SHAppBarMessage, which reserves a strip of the screen.
     const uint ABM_NEW = 0, ABM_REMOVE = 1, ABM_QUERYPOS = 2, ABM_SETPOS = 3;
     static readonly uint AppBarMessage = Native.RegisterWindowMessage("DeskBar.AppBar");
+    // Explorer sends this when it has restarted, and has then forgotten every reserved strip.
     static readonly uint TaskbarCreated = Native.RegisterWindowMessage("TaskbarCreated");
 
+    /// <summary>One item on this bar. Item is null if it failed to start, and View then shows a warning.</summary>
     sealed record Slot(ItemConfig Config, BarItem? Item, ContentControl View);
 
     readonly List<Slot> _slots = [];
+    // The display, the window handle, and the strip last reserved.
     MonitorInfo _monitor;
     IntPtr _hwnd;
     RECT _reserved;
+    // Registered: the strip is reserved. Collapsed: auto-hide has slid the bar away. Positioning: Place is running.
     bool _registered, _collapsed, _closing, _positioning;
+    // When the pointer was last on the bar, for auto-hide.
     DateTime _lastInside = DateTime.UtcNow;
+    WrapPanel? _more; // open while not null
 
     static AppConfig Config => Host.Config;
+    // The display's own choice, or else the general one.
     BarEdge Edge => Config.For(_monitor.Id).Edge ?? Config.Edge;
 
     public BarWindow(MonitorInfo monitor)
     {
         _monitor = monitor;
         InitializeComponent();
-        foreach (var zone in new[] { LeftZone, CenterZone, RightZone })
-            zone.SizeChanged += (_, _) => { if (Config.Shape == BarShape.Dock) Place(); };
+        CreateMore();
+        Zones.FullWidthChanged += () => { if (Config.Shape == BarShape.Dock) Dispatcher.BeginInvoke(Place); };
         ContentRendered += (_, _) => Place();
         // Menus only close on an outside click if the bar has focus while they are open.
         PreviewMouseRightButtonUp += (_, _) => Native.SetForegroundWindow(_hwnd);
@@ -54,18 +67,29 @@ public partial class BarWindow : Window
         Apply(_monitor);
     }
 
+    /// <summary>Shows changed settings or a changed display.</summary>
     public void Apply(MonitorInfo monitor)
     {
         _monitor = monitor;
-        var dock = Config.Shape == BarShape.Dock;
-        LeftColumn.Width = RightColumn.Width = dock ? GridLength.Auto : new GridLength(1, GridUnitType.Star);
+        ApplyFontScale();
         ApplyBackdrop();
         Place();
+    }
+
+    /// <summary>Scales everything on the bar, so text, icons and charts keep their proportions, also in plugins.</summary>
+    void ApplyFontScale()
+    {
+        var scale = Config.FontScale;
+        if (Zones.LayoutTransform is ScaleTransform t && t.ScaleX == scale) return;
+        Zones.LayoutTransform = new ScaleTransform(scale, scale);
+        // "Display" text is fitted to whole pixels before scaling, which looks rough at other sizes.
+        TextOptions.SetTextFormattingMode(this, scale == 1 ? TextFormattingMode.Display : TextFormattingMode.Ideal);
     }
 
     public void ApplyBackdrop()
     {
         if (_hwnd == 0) return;
+        // A full-width bar is square and only needs a line on its inner side.
         var full = Config.Shape == BarShape.Full;
         // Rounded by DWM so the blur is clipped to the same shape. 1 = square, 2 = round.
         var corner = full ? 1 : 2;
@@ -80,8 +104,10 @@ public partial class BarWindow : Window
 
     // ---- Placement -------------------------------------------------------------------------
 
+    /// <summary>WPF units to physical pixels on this display.</summary>
     int Px(double dip) => (int)Math.Round(dip * _monitor.Scale);
 
+    /// <summary>Puts the window where it belongs. Moving it can cause events that call this again, so those are ignored.</summary>
     void Place()
     {
         if (_hwnd == 0 || _closing || _positioning) return;
@@ -90,18 +116,20 @@ public partial class BarWindow : Window
         {
             var floating = Config.Shape != BarShape.Full;
             var gap = floating ? Px(FloatMargin) : 0;
-            var height = Px(Config.Height);
+            var height = Px(Config.BarHeight);
             var strip = Reserve(height + 2 * gap);
 
             var r = new RECT { Left = strip.Left + gap, Right = strip.Right - gap, Top = strip.Top + gap };
             if (Config.Shape == BarShape.Dock)
             {
-                var w = Math.Min(Px(ContentWidth()), r.Width);
+                // Items only move to the "more" panel when the bar is as wide as it gets; keep that width while they are out.
+                var w = _more is null ? Math.Min(Px(ContentWidth()), r.Width) : r.Width;
                 r.Left += (r.Width - w) / 2;
                 r.Right = r.Left + w;
             }
             r.Bottom = r.Top + height;
 
+            // Leave two pixels at the screen edge to catch the pointer.
             if (_collapsed)
             {
                 if (Edge == BarEdge.Top) { r.Top = strip.Top; r.Bottom = r.Top + 2; }
@@ -112,15 +140,11 @@ public partial class BarWindow : Window
         finally { _positioning = false; }
     }
 
+    /// <summary>Width of a dock that shows every item.</summary>
     double ContentWidth()
     {
-        double w = Zones.Margin.Left + Zones.Margin.Right + CenterZone.Margin.Left + CenterZone.Margin.Right + 2;
-        foreach (var zone in new[] { LeftZone, CenterZone, RightZone })
-        {
-            zone.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            w += zone.DesiredSize.Width - zone.Margin.Left - zone.Margin.Right;
-        }
-        return Math.Ceiling(w);
+        foreach (var zone in new[] { LeftZone, CenterZone, RightZone }) zone.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return Math.Ceiling(Zones.FullWidth * Config.FontScale + Zones.Margin.Left + Zones.Margin.Right + 2);
     }
 
     /// <summary>
@@ -172,6 +196,7 @@ public partial class BarWindow : Window
         _registered = false;
     }
 
+    /// <summary>Windows messages that mean the bar may have to move.</summary>
     IntPtr WndProc(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
     {
         if (msg == AppBarMessage && w == 1) Dispatcher.BeginInvoke(Place); // ABN_POSCHANGED
@@ -202,7 +227,7 @@ public partial class BarWindow : Window
             {
                 if (Edge == BarEdge.Top) now.Top -= Px(FloatMargin); else now.Bottom += Px(FloatMargin);
             }
-            if (now.Contains(p) || IsKeyboardFocusWithin || FlyoutWindow.IsOpenFor(this)) _lastInside = DateTime.UtcNow;
+            if (now.Contains(p) || IsKeyboardFocusWithin || InputManager.Current.IsInMenuMode || FlyoutWindow.IsOpenFor(this)) _lastInside = DateTime.UtcNow;
             collapse = (DateTime.UtcNow - _lastInside).TotalMilliseconds > 700;
         }
         if (collapse == _collapsed) return;
@@ -212,6 +237,7 @@ public partial class BarWindow : Window
         Place();
     }
 
+    /// <summary>Whether the window in use covers this whole display. The desktop and the Windows shell do too, but do not count.</summary>
     bool FullscreenAppHere()
     {
         var f = Native.GetForegroundWindow();
@@ -227,13 +253,15 @@ public partial class BarWindow : Window
 
     // ---- Items -----------------------------------------------------------------------------
 
+    /// <summary>Creates all items from the settings.</summary>
     public void BuildItems()
     {
         Clear();
-        foreach (var c in Config.Items.Where(i => !i.HiddenOn.Contains(_monitor.Id)))
+        foreach (var c in Config.Items.Where(i => !i.Hidden && !i.HiddenOn.Contains(_monitor.Id)))
             if (Create(c) is { } slot) { _slots.Add(slot); ZoneOf(c).Children.Add(slot.View); }
     }
 
+    /// <summary>Recreates one item in the same place, also inside the "more" panel.</summary>
     public void RebuildItem(ItemConfig config)
     {
         var i = _slots.FindIndex(s => s.Config == config);
@@ -249,7 +277,7 @@ public partial class BarWindow : Window
         panel.Children.Insert(at, slot.View);
     }
 
-    StackPanel ZoneOf(ItemConfig c) => c.Zone switch { BarZone.Left => LeftZone, BarZone.Center => CenterZone, _ => RightZone };
+    Zone ZoneOf(ItemConfig c) => c.Zone switch { BarZone.Left => LeftZone, BarZone.Center => CenterZone, _ => RightZone };
 
     /// <summary>Null when the plugin is missing; its settings are kept in case it comes back.</summary>
     Slot? Create(ItemConfig config)
@@ -261,7 +289,8 @@ public partial class BarWindow : Window
         {
             item = type.Create();
             item.Attach(new ItemContext(this, config));
-            view.Content = item.CreateView();
+            var content = item.CreateView();
+            view.Content = config.Type == "separator" ? content : new ItemPill(content);
         }
         catch (Exception e)
         {
@@ -269,11 +298,12 @@ public partial class BarWindow : Window
             var icon = Ui.Glyph("\uE7BA", 15, ThemeKeys.SubText);
             icon.Margin = new Thickness(8, 0, 8, 0);
             icon.ToolTip = $"{type.Name} failed: {e.Message}";
-            view.Content = icon;
+            view.Content = new ItemPill(icon);
         }
         return new Slot(config, item, view);
     }
 
+    /// <summary>Stops an item. An error in a plugin must not keep the others from stopping.</summary>
     static void Release(Slot s)
     {
         s.View.Content = null;
@@ -281,8 +311,10 @@ public partial class BarWindow : Window
         catch (Exception e) { Log.Write($"Item {s.Config.Type} failed to stop", e); }
     }
 
+    /// <summary>Removes all items. The "more" panel goes first, as it holds some of their views.</summary>
     void Clear()
     {
+        if (_more is not null) FlyoutWindow.CloseFor(this);
         foreach (var s in _slots) Release(s);
         _slots.Clear();
         LeftZone.Children.Clear();
@@ -290,6 +322,59 @@ public partial class BarWindow : Window
         RightZone.Children.Clear();
     }
 
+    // ---- The "more" button -----------------------------------------------------------------
+
+    /// <summary>Adds the button; <see cref="ZonePanel"/> decides when it shows.</summary>
+    void CreateMore()
+    {
+        Zones.IsDecoration = v => _slots.Any(s => s.View == v && s.Config.Type == "separator");
+        Button button = null!;
+        button = Ui.Button(Ui.Glyph("\uE712", 16), "More items", () => FlyoutWindow.Toggle(this, button, OpenMore, _monitor, Edge, CloseMore));
+        More.Content = new ItemPill(button);
+    }
+
+    /// <summary>Moves the items that do not fit into a panel: the same ones, so they keep what they show.</summary>
+    FrameworkElement OpenMore()
+    {
+        var hidden = _slots.Where(s => Zones.Overflow.Contains(s.View) && !Zones.IsDecoration(s.View)).ToList();
+        Zones.Pinned = true;
+        _more = new WrapPanel
+        {
+            ItemHeight = Config.Height,
+            MaxWidth = 560,
+            Margin = new Thickness(-8),
+            Background = Brushes.Transparent,
+            LayoutTransform = new ScaleTransform(Config.FontScale, Config.FontScale),
+        };
+        foreach (var s in hidden)
+        {
+            ((Panel)s.View.Parent).Children.Remove(s.View);
+            _more.Children.Add(s.View);
+        }
+        _more.MouseRightButtonUp += (_, e) => OpenMenu(e);
+        return _more;
+    }
+
+    /// <summary>Returns the items to the bar when the panel closes.</summary>
+    void CloseMore()
+    {
+        if (_more is null) return;
+        _more.Children.Clear();
+        _more = null;
+        // Back to where they were, in order.
+        foreach (var zone in new[] { LeftZone, CenterZone, RightZone })
+        {
+            var at = 0;
+            foreach (var s in _slots.Where(s => ZoneOf(s.Config) == zone))
+            {
+                if (!zone.Children.Contains(s.View)) zone.Children.Insert(at, s.View);
+                at++;
+            }
+        }
+        Zones.Pinned = false;
+    }
+
+    /// <summary>The right-click menu. On an item it starts with choices for that item.</summary>
     void OpenMenu(MouseButtonEventArgs e)
     {
         var slot = _slots.FirstOrDefault(s => s.View.IsMouseOver);
@@ -307,6 +392,7 @@ public partial class BarWindow : Window
             Add("\uE76B", "Move left", () => Move(slot, -1));
             Add("\uE76C", "Move right", () => Move(slot, 1));
             Add("\uED1A", $"Hide {name} on this display", () => { slot.Config.HiddenOn.Add(_monitor.Id); Host.RebuildItems(); });
+            Add("\uED1A", $"Hide {name}", () => { slot.Config.Hidden = true; Host.RebuildItems(); });
             Add("\uE74D", $"Remove {name}", () => { Config.Items.Remove(slot.Config); Host.RebuildItems(); });
             menu.Items.Add(new Separator());
         }
@@ -320,6 +406,7 @@ public partial class BarWindow : Window
         e.Handled = true;
     }
 
+    /// <summary>Moves an item one place within its zone; -1 is left.</summary>
     void Move(Slot slot, int by)
     {
         // Swap with the nearest neighbour that is visible here, not one hidden on this display.
@@ -341,6 +428,7 @@ public partial class BarWindow : Window
         base.OnClosed(e);
     }
 
+    /// <summary>What this bar offers to one item; see <see cref="IBarContext"/>.</summary>
     sealed class ItemContext(BarWindow bar, ItemConfig config) : IBarContext
     {
         public IntPtr Monitor => bar._monitor.Handle;

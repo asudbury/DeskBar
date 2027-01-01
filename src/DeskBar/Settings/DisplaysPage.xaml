@@ -41,6 +41,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
         </Border>
+        <!-- The same displays as a list, with a switch and a screen edge for each -->
         <ItemsControl ItemsSource="{Binding Displays}" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>

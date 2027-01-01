@@ -10,9 +10,11 @@ sealed class Sparkline(IEnumerable<double> values) : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         if (TryFindResource(ThemeKeys.Accent) is not SolidColorBrush accent) return;
+        // X and Y turn a position in the list and a percentage into a point; the edge of 1 keeps the line inside.
         var v = values.ToArray();
         double Y(double p) => 1 + (ActualHeight - 2) * (1 - p / 100);
         double X(int i) => i * ActualWidth / (v.Length - 1);
+        // The line, or the closed shape below it for the fill.
         StreamGeometry Path(bool fill)
         {
             var g = new StreamGeometry();
@@ -30,9 +32,11 @@ sealed class Sparkline(IEnumerable<double> values) : FrameworkElement
     }
 }
 
-[BarItem("performance", "Performance monitor", Description = "CPU, memory and network at a glance. Click for charts.", Glyph = "\uE9D9")]
+/// <summary>CPU, memory and network. All displays share the readings of <see cref="SystemStats"/>.</summary>
+[BarItem("performance", "Performance monitor", Description = "CPU and memory at a glance. Click for charts and network speed.", Glyph = "\uE9D9")]
 public sealed class PerformanceItem : BarItem
 {
+    // What to refresh each second: on the bar, and in the flyout while it is open.
     readonly List<Action> _updates = [];
     readonly List<Action> _flyoutUpdates = [];
 
@@ -40,7 +44,8 @@ public sealed class PerformanceItem : BarItem
     [
         new ToggleSetting("cpu", "Show CPU", true),
         new ToggleSetting("memory", "Show memory", true),
-        new ToggleSetting("network", "Show network speed", true),
+        new ChoiceSetting("memoryUnit", "Memory in", "GB", "GB", "%"),
+        new ToggleSetting("network", "Show network speed", false),
         new ToggleSetting("charts", "Show small charts", true),
     ];
 
@@ -48,32 +53,38 @@ public sealed class PerformanceItem : BarItem
     {
         var charts = Context.GetBool("charts", true);
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        if (Context.GetBool("cpu", true)) row.Children.Add(Meter("CPU", () => SystemStats.Cpu, SystemStats.CpuHistory, charts));
-        if (Context.GetBool("memory", true)) row.Children.Add(Meter("RAM", () => SystemStats.Memory, SystemStats.MemoryHistory, charts));
-        if (Context.GetBool("network", true)) row.Children.Add(Network());
+        if (Context.GetBool("cpu", true)) row.Children.Add(Meter("CPU", () => $"{SystemStats.Cpu:0}%", 32, SystemStats.CpuHistory, charts));
+        if (Context.GetBool("memory", true))
+        {
+            row.Children.Add(Context.GetString("memoryUnit", "GB") == "%"
+                ? Meter("RAM", () => $"{SystemStats.Memory:0}%", 32, SystemStats.MemoryHistory, charts)
+                : Meter("RAM", () => $"{SystemStats.MemoryUsedGb:0} GB", 38, SystemStats.MemoryHistory, charts));
+        }
+        if (Context.GetBool("network", false)) row.Children.Add(Network());
         if (row.Children.Count == 0) row.Children.Add(Ui.Glyph("\uE9D9"));
 
         Button view = null!;
         view = Ui.Button(row, "Performance", () => Context.ShowFlyout(view, Flyout));
         view.Padding = new Thickness(4, 0, 4, 0);
-        view.SetResourceReference(Control.BackgroundProperty, ThemeKeys.Card);
         SystemStats.Updated += Update;
         Update();
         return view;
     }
 
-    StackPanel Meter(string label, Func<double> value, IEnumerable<double> points, bool chart)
+    /// <summary>A name, an optional chart and a number, and the refresh that goes with them.</summary>
+    StackPanel Meter(string label, Func<string> value, double width, IEnumerable<double> points, bool chart)
     {
         var text = Ui.Text("", 12, bold: true);
-        text.MinWidth = 32;
+        text.MinWidth = width; // keeps the bar still while the number changes
         text.TextAlignment = TextAlignment.Right;
-        _updates.Add(() => text.Text = $"{value():0}%");
+        _updates.Add(() => text.Text = value());
         var name = Ui.Text(label, 11, ThemeKeys.SubText);
         var row = chart ? Ui.Row(6, name, Chart(points, 36, 16, _updates), text) : Ui.Row(4, name, text);
         row.Margin = new Thickness(6, 0, 6, 0);
         return row;
     }
 
+    /// <summary>Two small lines, with a fixed width so the bar stays still.</summary>
     StackPanel Network()
     {
         TextBlock down = Ui.Text("", 10.5), up = Ui.Text("", 10.5, ThemeKeys.SubText);
@@ -105,6 +116,7 @@ public sealed class PerformanceItem : BarItem
         return panel;
     }
 
+    /// <summary>A card in the flyout; without points it has no chart.</summary>
     Border Panel(string title, Func<string> value, IEnumerable<double>? points)
     {
         var text = Ui.Text("", 12.5, bold: true);
@@ -130,6 +142,7 @@ public sealed class PerformanceItem : BarItem
         foreach (var u in _flyoutUpdates) u();
     }
 
+    /// <summary>Bytes a second as text.</summary>
     static string Speed(double b) => b >= 1 << 20 ? $"{b / (1 << 20):0.0} MB/s" : $"{b / 1024:0} KB/s";
 
     public override void Dispose()
@@ -139,6 +152,7 @@ public sealed class PerformanceItem : BarItem
     }
 }
 
+/// <summary>Free space on one drive. Click to open it.</summary>
 [BarItem("disk", "Disk space", Description = "Free space on a drive", Glyph = "\uEDA2")]
 public sealed class DiskItem : BarItem
 {
@@ -159,12 +173,13 @@ public sealed class DiskItem : BarItem
     void Update()
     {
         try { _text.Text = $"{_drive}: {new DriveInfo(_drive).AvailableFreeSpace / (double)(1 << 30):0} GB free"; }
-        catch (IOException) { _text.Text = $"{_drive}: not ready"; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _text.Text = $"{_drive}: not ready"; }
     }
 
     public override void Dispose() { SystemStats.Updated -= Update; base.Dispose(); }
 }
 
+/// <summary>Charge of the battery.</summary>
 [BarItem("battery", "Battery", Description = "Charge level. Hidden on PCs without a battery.", Glyph = "\uE83F")]
 public sealed class BatteryItem : BarItem
 {
@@ -182,6 +197,7 @@ public sealed class BatteryItem : BarItem
     void Update()
     {
         var p = System.Windows.Forms.SystemInformation.PowerStatus;
+        // Above 1 means Windows does not know the charge.
         var has = (p.BatteryChargeStatus & System.Windows.Forms.BatteryChargeStatus.NoSystemBattery) == 0 && p.BatteryLifePercent <= 1;
         _view!.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
         _text.Text = $"{p.BatteryLifePercent * 100:0}%";

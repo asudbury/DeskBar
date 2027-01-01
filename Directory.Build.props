@@ -4,7 +4,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <Version>1.0.0</Version>
+    <!-- Shown in Settings and on the tray icon. Raise it for each release. -->
+    <Version>1.4.0</Version>
     <!-- Linting: rules are in .editorconfig; any warning fails the build -->
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest-recommended</AnalysisLevel>

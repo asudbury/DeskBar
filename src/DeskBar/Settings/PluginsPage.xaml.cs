@@ -2,6 +2,7 @@ using System.Windows;
 
 namespace DeskBar.Settings;
 
+/// <summary>Lists the plugin files with any errors, and installs files dropped on it by copying them to the plugins folder.</summary>
 public partial class PluginsPage : LivePage
 {
     public PluginsPage() => InitializeComponent();
@@ -42,6 +43,7 @@ public partial class PluginsPage : LivePage
         // The folder watcher notices the new files and reloads.
     }
 
+    /// <summary>Copies a folder with everything in it, over an older version.</summary>
     static void CopyFolder(string from, string to)
     {
         Directory.CreateDirectory(to);

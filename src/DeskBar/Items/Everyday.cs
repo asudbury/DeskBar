@@ -7,10 +7,14 @@ using System.Windows.Threading;
 
 namespace DeskBar.Items;
 
-[BarItem("clock", "Clock", Description = "Time and date, with a calendar", Glyph = "\uE823", Zone = BarZone.Center)]
+// The small built-in items. Larger ones have their own file.
+
+/// <summary>Time and date. Click for a calendar.</summary>
+[BarItem("clock", "Clock", Description = "Time and date, with a calendar", Glyph = "\uE823", Zone = BarZone.Right)]
 public sealed class ClockItem : BarItem
 {
     readonly TextBlock _time = Ui.Text("", 14, bold: true), _date = Ui.Text("", 12, ThemeKeys.SubText);
+    // Twice a second, so the minute changes on time without lining up with the system clock.
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
 
     public override IReadOnlyList<ItemSetting> Settings =>
@@ -41,6 +45,7 @@ public sealed class ClockItem : BarItem
 
     public override void Dispose() { _timer.Stop(); base.Dispose(); }
 
+    /// <summary>One month as a grid. The buttons build it again for another month.</summary>
     sealed class MonthView : StackPanel
     {
         DateTime _month = new(DateTime.Today.Year, DateTime.Today.Month, 1);
@@ -64,6 +69,7 @@ public sealed class ClockItem : BarItem
             var first = (int)f.FirstDayOfWeek;
             var grid = new UniformGrid { Columns = 7 };
             for (var i = 0; i < 7; i++) grid.Children.Add(Cell(f.ShortestDayNames[(first + i) % 7], ThemeKeys.SubText, false));
+            // Start at the first day of the week the month begins in; six weeks fit every month.
             var day = _month.AddDays(-(((int)_month.DayOfWeek - first + 7) % 7));
             for (var i = 0; i < 42; i++, day = day.AddDays(1))
             {
@@ -77,6 +83,7 @@ public sealed class ClockItem : BarItem
 
         void Go(int by) { _month = _month.AddMonths(by); Build(); }
 
+        /// <summary>One square; filled for today.</summary>
         static Border Cell(string text, string brush, bool filled)
         {
             var t = Ui.Text(text, 12.5, brush, filled);
@@ -88,22 +95,32 @@ public sealed class ClockItem : BarItem
     }
 }
 
-[BarItem("volume", "Volume", Description = "Scroll to change it, click for a slider", Glyph = "\uE767")]
+/// <summary>Volume of the default output. The speaker mutes, the number opens a slider, the wheel changes it.</summary>
+[BarItem("volume", "Volume", Description = "Click the speaker to mute, the number for a slider. Scroll to change it.", Glyph = "\uE767")]
 public sealed class VolumeItem : BarItem
 {
-    readonly TextBlock _glyph = Ui.Glyph("\uE767", 16), _text = Ui.Text("", 12);
+    readonly TextBlock _glyph = Ui.Glyph("\uE767", 16), _text = Ui.Text("", 12), _muteGlyph = Ui.Glyph("\uE767", 16);
+    Button? _speaker, _mute;
     Slider? _slider;
     TextBlock? _percent;
+    // True while the slider follows Windows, so that it does not set the volume in return.
     bool _updating;
 
     public override FrameworkElement CreateView()
     {
         _text.MinWidth = 24;
-        Button b = null!;
-        b = Ui.Button(Ui.Row(7, _glyph, _text), "Volume", () => Context.ShowFlyout(b, Flyout));
-        b.MouseWheel += (_, e) =>
+        _text.TextAlignment = TextAlignment.Center;
+        _speaker = Ui.Button(_glyph, "Mute", ToggleMute);
+        Button level = null!;
+        level = Ui.Button(_text, "Volume", () => Context.ShowFlyout(level, Flyout));
+        level.Padding = new Thickness(4, 0, 6, 0);
+        // Not Ui.Row: it would replace the margin that keeps the hover highlight inside the pill.
+        // The background makes scrolling work between the two.
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Background = System.Windows.Media.Brushes.Transparent, Children = { _speaker, level } };
+        row.MouseWheel += (_, e) =>
         {
             if (Audio.Get() is not { } v) return;
+            // Steps of 2%.
             Audio.SetLevel(Math.Round(v.Level * 50 + Math.Sign(e.Delta)) / 50);
             if (v.Muted && e.Delta > 0) Audio.SetMute(false);
             Update();
@@ -111,7 +128,15 @@ public sealed class VolumeItem : BarItem
         };
         SystemStats.Updated += Update;
         Update();
-        return b;
+        return row;
+    }
+
+    /// <summary>Switches the sound off or on, and keeps the level.</summary>
+    void ToggleMute()
+    {
+        if (Audio.Get() is not { } v) return;
+        Audio.SetMute(!v.Muted);
+        Update();
     }
 
     FrameworkElement Flyout()
@@ -121,10 +146,11 @@ public sealed class VolumeItem : BarItem
         _percent = Ui.Text("", 13, bold: true);
         _percent.Width = 36;
         _percent.TextAlignment = TextAlignment.Right;
-        var mute = Ui.Button(Ui.Glyph("\uE74F"), "Mute or unmute", () => { if (Audio.Get() is { } v) { Audio.SetMute(!v.Muted); Update(); } });
-        mute.Height = 34;
+        if (_mute is not null) _mute.Content = null; // the icon moves from the last panel to this one
+        _mute = Ui.Button(_muteGlyph, "Mute", ToggleMute);
+        _mute.Height = 34;
         Update();
-        var panel = Ui.Column(12, Ui.Text("Volume", 15, bold: true), Ui.Row(8, mute, _slider, _percent),
+        var panel = Ui.Column(12, Ui.Text("Volume", 15, bold: true), Ui.Row(8, _mute, _slider, _percent),
             Ui.DialogButton("Sound settings", () => { Context.CloseFlyout(); Shell.Open("ms-settings:sound"); }));
         return panel;
     }
@@ -132,11 +158,22 @@ public sealed class VolumeItem : BarItem
     void Update()
     {
         var v = Audio.Get();
+        // Runs every second as well, because other apps and the keyboard change the volume too.
         var level = (v?.Level ?? 0) * 100;
-        _glyph.Text = v is null || v.Value.Muted ? "\uE74F" : level switch { 0 => "\uE992", < 34 => "\uE993", < 67 => "\uE994", _ => "\uE995" };
+        var silent = v is null || v.Value.Muted;
+        _glyph.Text = _muteGlyph.Text = silent ? "\uE74F" : level switch { 0 => "\uE992", < 34 => "\uE993", < 67 => "\uE994", _ => "\uE995" };
         _text.Text = v is null ? "–" : $"{level:0}";
+        _text.SetResourceReference(TextBlock.ForegroundProperty, silent ? ThemeKeys.SubText : ThemeKeys.Text);
+        var tip = v is null ? "No sound device" : silent ? "Sound is off. Click to turn it on." : "Sound is on. Click to mute.";
+        foreach (var b in new[] { _speaker, _mute })
+        {
+            if (b is null) continue;
+            b.ToolTip = tip;
+            System.Windows.Automation.AutomationProperties.SetName(b, tip);
+        }
         if (_slider is null || _percent is null) return;
         _updating = true;
+        // Do not pull the slider away while it is being dragged.
         if (!_slider.IsMouseCaptureWithin) _slider.Value = level;
         _updating = false;
         _percent.Text = $"{level:0}%";
@@ -145,12 +182,14 @@ public sealed class VolumeItem : BarItem
     public override void Dispose() { SystemStats.Updated -= Update; base.Dispose(); }
 }
 
+/// <summary>A button for Windows Search.</summary>
 [BarItem("search", "Search", Description = "Opens Windows Search", Glyph = "\uE721", Zone = BarZone.Left)]
 public sealed class SearchItem : BarItem
 {
     public override FrameworkElement CreateView() => Ui.Button(Ui.Glyph("\uE721"), "Search", () => Shell.Open("ms-search:"));
 }
 
+/// <summary>The same as Win+D, through the Explorer object that offers it.</summary>
 [BarItem("desktop", "Show desktop", Description = "Hides all windows; click again to bring them back", Glyph = "\uE8FC")]
 public sealed class DesktopItem : BarItem
 {
@@ -165,18 +204,21 @@ public sealed class DesktopItem : BarItem
     });
 }
 
+/// <summary>The same as Win+Shift+S.</summary>
 [BarItem("screenshot", "Screenshot", Description = "Opens the Windows snipping bar", Glyph = "\uE722")]
 public sealed class ScreenshotItem : BarItem
 {
     public override FrameworkElement CreateView() => Ui.Button(Ui.Glyph("\uE722"), "Take a screenshot", () => Shell.Open("ms-screenclip:"));
 }
 
+/// <summary>Opens the settings window.</summary>
 [BarItem("settings", "DeskBar settings", Description = "Opens this window", Glyph = "\uE713")]
 public sealed class SettingsItem : BarItem
 {
     public override FrameworkElement CreateView() => Ui.Button(Ui.Glyph("\uE713"), "DeskBar settings", Context.OpenSettings);
 }
 
+/// <summary>A line between items. The bar knows this type by name: it gets no outline and is never listed under "more".</summary>
 [BarItem("separator", "Separator", Description = "A thin line between items. Add as many as you like.", Glyph = "\uE76F")]
 public sealed class SeparatorItem : BarItem
 {
@@ -188,6 +230,7 @@ public sealed class SeparatorItem : BarItem
     }
 }
 
+/// <summary>Lock, sleep, restart and shut down.</summary>
 [BarItem("power", "Power", Description = "Lock, sleep, restart or shut down", Glyph = "\uE7E8")]
 public sealed class PowerItem : BarItem
 {

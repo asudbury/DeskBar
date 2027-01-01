@@ -8,27 +8,40 @@ using DeskBar.Items;
 
 namespace DeskBar.Core;
 
+/// <summary>A kind of item that can be added to the bar.</summary>
+/// <param name="Source">"Built in", or the plugin's file name.</param>
+/// <param name="Create">Makes a new copy; called once for each display.</param>
 public sealed record ItemType(string Id, string Name, string Description, string Glyph, BarZone Zone, string Source, Func<BarItem> Create)
 {
     public bool BuiltIn => Source == "Built in";
 }
 
+/// <summary>One file in a plugins folder, for the Plugins page. Status is the names found or the error.</summary>
 public sealed record PluginFile(string Name, string Path, string Status, bool Ok);
 
 /// <summary>Finds items: built in, in plugin DLLs, and in JSON command files. Watches the folder for changes.</summary>
 public sealed class PluginManager : IDisposable
 {
     public static string UserFolder { get; } = Path.Combine(ConfigStore.Folder, "Plugins");
+    // Plugins delivered with DeskBar itself, next to the program.
     static string AppFolder { get; } = Path.Combine(AppContext.BaseDirectory, "Plugins");
 
+    // One folder that cannot be opened must not keep DeskBar from starting.
+    static readonly EnumerationOptions Everywhere = new() { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = 0 };
+
+    // DLLs already loaded. They can never be unloaded, so the same version must not be loaded twice.
     readonly Dictionary<string, (DateTime Time, long Size, List<ItemType> Types)> _dlls = new(StringComparer.OrdinalIgnoreCase);
+    // Copying a plugin causes a burst of file events; load once it is quiet.
     readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(700) };
     readonly FileSystemWatcher _watcher;
     readonly List<ItemType> _builtIn;
+    // Attempts at a file that is still being copied.
     int _retries;
 
+    /// <summary>All kinds of items by id. Replaced as a whole by each load.</summary>
     public Dictionary<string, ItemType> Types { get; private set; } = [];
     public List<PluginFile> Files { get; private set; } = [];
+    /// <summary>The plugins were loaded again.</summary>
     public event Action? Changed;
 
     public PluginManager()
@@ -38,6 +51,7 @@ public sealed class PluginManager : IDisposable
         Load();
         _debounce.Tick += (_, _) => { _debounce.Stop(); Reload(); };
         _watcher = new FileSystemWatcher(UserFolder) { IncludeSubdirectories = true };
+        // The watcher calls from its own thread; everything else here belongs to the UI thread.
         var ui = Dispatcher.CurrentDispatcher;
         void Poke(object s, FileSystemEventArgs e) => ui.BeginInvoke(() => { _retries = 0; Schedule(); });
         _watcher.Changed += Poke;
@@ -49,18 +63,21 @@ public sealed class PluginManager : IDisposable
 
     void Schedule() { _debounce.Stop(); _debounce.Start(); }
 
+    /// <summary>Reads the plugin folders again.</summary>
     public void Reload()
     {
         Load();
         Changed?.Invoke();
     }
 
+    /// <summary>Finds all items. A plugin that fails is listed with its error and does not stop the others.</summary>
     void Load()
     {
         var types = _builtIn.ToDictionary(t => t.Id);
         var files = new List<PluginFile>();
         var busy = false;
 
+        // Reads one file and records how that went. The first item to claim an id keeps it.
         void Take(string path, Func<List<ItemType>?> read)
         {
             var name = Path.GetFileName(path);
@@ -83,8 +100,8 @@ public sealed class PluginManager : IDisposable
 
         foreach (var folder in new[] { UserFolder, AppFolder }.Where(Directory.Exists))
         {
-            foreach (var dll in Directory.EnumerateFiles(folder, "*.dll", SearchOption.AllDirectories)) Take(dll, () => ReadDll(dll));
-            foreach (var json in Directory.EnumerateFiles(folder, "*.bar.json", SearchOption.AllDirectories)) Take(json, () => [ReadJson(json)]);
+            foreach (var dll in Directory.EnumerateFiles(folder, "*.dll", Everywhere)) Take(dll, () => ReadDll(dll));
+            foreach (var json in Directory.EnumerateFiles(folder, "*.bar.json", Everywhere)) Take(json, () => [ReadJson(json)]);
         }
         Types = types;
         Files = files;
@@ -106,6 +123,7 @@ public sealed class PluginManager : IDisposable
         return types;
     }
 
+    /// <summary>Looks in the DLL without running any of it.</summary>
     static bool ReferencesSdk(byte[] bytes)
     {
         try
@@ -118,6 +136,7 @@ public sealed class PluginManager : IDisposable
         catch (BadImageFormatException) { return false; }
     }
 
+    /// <summary>Finds the classes that derive from <see cref="BarItem"/> and have a <see cref="BarItemAttribute"/>.</summary>
     static List<ItemType> Scan(Assembly asm, string source) =>
         (from t in asm.GetTypes()
          where !t.IsAbstract && t.IsSubclassOf(typeof(BarItem))
@@ -132,6 +151,7 @@ public sealed class PluginManager : IDisposable
         Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() },
     };
 
+    /// <summary>Reads a *.bar.json file. The id comes from the file name, so renaming the file makes it a new item.</summary>
     static ItemType ReadJson(string path)
     {
         var d = JsonSerializer.Deserialize<CommandDefinition>(File.ReadAllText(path), JsonOptions)
@@ -153,6 +173,8 @@ public sealed class PluginManager : IDisposable
     {
         readonly AssemblyDependencyResolver _resolver = new(path);
 
+        // The SDK must be DeskBar's own copy: types from a second copy would not count as the same BarItem.
+        // Everything else comes from the plugin's folder if it is there, or else from DeskBar.
         protected override Assembly? Load(AssemblyName name)
         {
             if (name.Name == "DeskBar.Sdk") return typeof(BarItem).Assembly;

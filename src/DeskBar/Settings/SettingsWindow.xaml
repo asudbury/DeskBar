@@ -14,6 +14,7 @@
             <ColumnDefinition />
         </Grid.ColumnDefinitions>
 
+        <!-- Left: name, list of pages and version -->
         <Border Background="{DynamicResource Bar.Card}" BorderBrush="{DynamicResource Bar.Line}" BorderThickness="0,0,1,0">
             <DockPanel Margin="12,14">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,2,0,18">
@@ -22,6 +23,7 @@
                     </Border>
                     <TextBlock Style="{StaticResource H2}" Text="DeskBar" FontSize="15" Margin="11,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
+                <TextBlock x:Name="VersionText" DockPanel.Dock="Bottom" Style="{StaticResource Note}" Margin="12,8,0,0" />
                 <ListBox x:Name="Nav" Background="Transparent" BorderThickness="0" SelectionChanged="Nav_Changed" WindowChrome.IsHitTestVisibleInChrome="True">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
@@ -53,6 +55,7 @@
             </DockPanel>
         </Border>
 
+        <!-- Right: title, the page itself, and the window buttons the custom frame needs -->
         <Grid Grid.Column="1">
             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
             <StackPanel Margin="28,24,150,14">

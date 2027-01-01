@@ -4,6 +4,7 @@ using System.Windows.Input;
 
 namespace DeskBar.Settings;
 
+/// <summary>Theme, accent color, transparency, outline and sizes. The values are in <see cref="LookVm"/>.</summary>
 public partial class LookPage : UserControl
 {
     public LookPage()

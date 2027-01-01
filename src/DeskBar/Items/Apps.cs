@@ -6,9 +6,11 @@ using System.Windows.Threading;
 
 namespace DeskBar.Items;
 
+/// <summary>Pinned apps, files, folders and web addresses. The pins are one text setting, a line for each.</summary>
 [BarItem("launcher", "App launcher", Description = "Your apps, files and folders. Drop them on the bar to pin.", Glyph = "\uE71D", Zone = BarZone.Left)]
 public sealed class LauncherItem : BarItem
 {
+    // Explorer, Terminal and Windows Settings: on every Windows 11 PC.
     const string DefaultPins =
         "C:\\Windows\\explorer.exe\n" +
         "shell:AppsFolder\\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App\n" +
@@ -22,6 +24,7 @@ public sealed class LauncherItem : BarItem
 
     public override FrameworkElement CreateView()
     {
+        // Without a background, drops between the icons would fall through.
         var row = new StackPanel { Orientation = Orientation.Horizontal, AllowDrop = true, Background = Brushes.Transparent };
         foreach (var pin in Pins) row.Children.Add(PinButton(pin));
         if (row.Children.Count == 0)
@@ -42,8 +45,10 @@ public sealed class LauncherItem : BarItem
         return row;
     }
 
+    // Saving recreates this item on every display, which shows the new pins.
     void Save(IEnumerable<string> pins) => Context.Save("pins", string.Join('\n', pins));
 
+    /// <summary>One pin, with its own right-click menu to unpin it.</summary>
     Button PinButton(string pin)
     {
         var web = pin.Contains("://");
@@ -55,6 +60,7 @@ public sealed class LauncherItem : BarItem
         return b;
     }
 
+    /// <summary>A readable name for the tooltip and for screen readers.</summary>
     static string NameOf(string pin)
     {
         if (pin.EndsWith("explorer.exe", StringComparison.OrdinalIgnoreCase)) return "File Explorer";
@@ -65,6 +71,7 @@ public sealed class LauncherItem : BarItem
         return name.Length > 0 ? name : pin;
     }
 
+    /// <summary>An app icon at the size used on the bar.</summary>
     internal static Image AppIcon(ImageSource source)
     {
         var i = new Image { Source = source, Width = 22, Height = 22 };
@@ -73,9 +80,11 @@ public sealed class LauncherItem : BarItem
     }
 }
 
+/// <summary>A button for each open window, much like the taskbar.</summary>
 [BarItem("windows", "Open windows", Description = "Switch between windows. Middle-click closes one.", Glyph = "\uE7C4", Zone = BarZone.Left)]
 public sealed class WindowsItem : BarItem
 {
+    /// <summary>The button of one window. Text is the title last shown, so unchanged ones are left alone.</summary>
     sealed record Entry(Button Button, TextBlock Title, Border Dot) { public string? Text; }
 
     readonly StackPanel _row = new() { Orientation = Orientation.Horizontal };
@@ -101,6 +110,7 @@ public sealed class WindowsItem : BarItem
 
     public override void Dispose() { _timer.Stop(); base.Dispose(); }
 
+    /// <summary>Compares the open windows with the buttons, and adds, removes and updates what differs.</summary>
     void Refresh()
     {
         var open = new List<IntPtr>();
@@ -129,6 +139,7 @@ public sealed class WindowsItem : BarItem
         }
     }
 
+    /// <summary>Makes the button for a window. Click: switch to it, or minimize it if it is in front.</summary>
     Entry Add(IntPtr h)
     {
         var title = Ui.Text("", 12);
@@ -136,7 +147,7 @@ public sealed class WindowsItem : BarItem
         title.Margin = new Thickness(8, 0, 2, 0);
         title.Visibility = _titles ? Visibility.Visible : Visibility.Collapsed;
         FrameworkElement icon = Shell.WindowIcon(h) is { } i ? LauncherItem.AppIcon(i) : Ui.Glyph("\uE737");
-        var dot = new Border { Height = 3, Width = 5, CornerRadius = new CornerRadius(1.5), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, -5) };
+        var dot = new Border { Height = 3, Width = 5, CornerRadius = new CornerRadius(1.5), VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, -3) };
         var grid = new Grid { Children = { Ui.Row(0, icon, title), dot } };
         var b = Ui.Button(grid, "", () =>
         {
@@ -152,14 +163,17 @@ public sealed class WindowsItem : BarItem
         return new Entry(b, title, dot);
     }
 
+    /// <summary>Whether a window belongs on a taskbar. Follows the rules Windows uses for its own.</summary>
     bool IsAppWindow(IntPtr h)
     {
         if (!Native.IsWindowVisible(h)) return false;
         var ex = Native.GetWindowLongPtr(h, Native.GWL_EXSTYLE).ToInt64();
+        // An app can insist with APPWINDOW. Otherwise tool windows and windows owned by another (4 = GW_OWNER) are left out.
         var forced = (ex & Native.WS_EX_APPWINDOW) != 0;
         if (!forced && ((ex & (Native.WS_EX_TOOLWINDOW | Native.WS_EX_NOACTIVATE)) != 0 || Native.GetWindow(h, 4) != 0)) return false;
         // Cloaked: on another virtual desktop, or a suspended Store app.
         if (Native.DwmGetWindowAttribute(h, 14, out var cloaked, 4) == 0 && cloaked != 0) return false;
+        // 2 counts a window as being on the display nearest to it.
         if (!_all && Native.MonitorFromWindow(h, 2) != Context.Monitor) return false;
         return Native.Title(h).Length > 0 && Native.ClassName(h) is not ("Progman" or "WorkerW");
     }

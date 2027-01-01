@@ -5,6 +5,7 @@ using System.Windows.Media;
 
 namespace DeskBar.Settings;
 
+/// <summary>Arranging items by dragging or with buttons, changing their options, and adding new ones.</summary>
 public partial class ItemsPage : LivePage
 {
     readonly ItemsVm _vm = new();
@@ -17,6 +18,13 @@ public partial class ItemsPage : LivePage
 
     protected override void Refresh() => _vm.Refresh();
 
+    /// <summary>Opens an item's options without rebuilding the list, which would lose text being typed.</summary>
+    public void Expand(ItemConfig item)
+    {
+        if (_vm.Zones.SelectMany(z => z.Items).FirstOrDefault(i => i.Config == item) is { } row) row.Expanded = true;
+    }
+
+    // The view model behind the row or button that was used.
     static T Data<T>(object sender) => (T)((FrameworkElement)sender).DataContext;
 
     void Up_Click(object s, RoutedEventArgs e) => ItemsVm.Step(Data<ItemVm>(s).Config, -1);
@@ -25,6 +33,7 @@ public partial class ItemsPage : LivePage
     void Remove_Click(object s, RoutedEventArgs e) { Host.Config.Items.Remove(Data<ItemVm>(s).Config); Host.RebuildItems(); }
     void Add_Click(object s, RoutedEventArgs e) => Host.AddItem(Data<ItemType>(s));
 
+    // Dragging starts at the grip. A row can be dropped on another row, to go before it, or on a zone, to go last.
     void Grip_MouseMove(object s, MouseEventArgs e)
     {
         if (e.LeftButton == MouseButtonState.Pressed)
@@ -49,6 +58,7 @@ public partial class ItemsPage : LivePage
         if (Dragged(e) is not { } item) return;
         var target = Data<ItemVm>(s).Config;
         e.Handled = true;
+        // Later, because the move rebuilds the very row this event comes from.
         Dispatcher.BeginInvoke(() => ItemsVm.Move(item.Config, target.Zone, target));
     }
 

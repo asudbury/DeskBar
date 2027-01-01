@@ -15,6 +15,7 @@
             </StackPanel>
         </Border>
         <TextBlock Style="{StaticResource Note}" Margin="4,0,0,14" Text="A plugin runs with the same rights as you. Only add ones you trust." />
+        <!-- One card for each file found, with what it contains or why it failed -->
         <ItemsControl x:Name="Files" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>

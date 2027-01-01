@@ -20,6 +20,7 @@ public sealed class CommandDefinition
     public int IntervalSeconds { get; set; } = 60;
 }
 
+/// <summary>The item made from such a file.</summary>
 sealed class CommandItem(CommandDefinition d) : BarItem
 {
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(Math.Max(1, d.IntervalSeconds)) };
@@ -44,6 +45,7 @@ sealed class CommandItem(CommandDefinition d) : BarItem
         });
     }
 
+    /// <summary>Runs the program and shows its first line. One that takes longer than 15 seconds is stopped.</summary>
     async Task Refresh()
     {
         if (_busy) return;
@@ -57,9 +59,14 @@ sealed class CommandItem(CommandDefinition d) : BarItem
             limit.CancelAfter(TimeSpan.FromSeconds(15));
             var line = await p!.StandardOutput.ReadLineAsync(limit.Token);
             _text.Text = line?.Trim() ?? "";
+            await p.StandardOutput.ReadToEndAsync(limit.Token); // a program waits if nobody reads the rest
             await p.WaitForExitAsync(limit.Token);
         }
-        catch (OperationCanceledException) { p?.Kill(true); }
+        catch (OperationCanceledException)
+        {
+            try { p?.Kill(true); }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { } // already gone
+        }
         catch (Exception e) { _text.Text = "error"; Log.Write($"{d.Name}: text command failed", e); }
         finally { p?.Dispose(); _busy = false; }
     }

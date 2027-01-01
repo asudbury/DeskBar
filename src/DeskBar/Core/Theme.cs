@@ -3,6 +3,13 @@ using System.Windows.Media;
 
 namespace DeskBar.Core;
 
+/// <summary>
+/// A set of colors, and the code that turns it into the brushes the app uses. To add a theme, add a line to <see cref="All"/>.
+/// </summary>
+/// <param name="Bar">Left end of the bar's color.</param>
+/// <param name="Bar2">Right end; the same as Bar for a plain color.</param>
+/// <param name="Surface">Flyouts and the settings window.</param>
+/// <param name="Sub">Less important text.</param>
 public sealed record Theme(string Id, string Name, string Bar, string Bar2, string Surface, string Text, string Sub, string Accent)
 {
     public static readonly Theme[] All =
@@ -20,11 +27,16 @@ public sealed record Theme(string Id, string Name, string Bar, string Bar2, stri
     ];
 
     public static Color Parse(string s) => (Color)ColorConverter.ConvertFromString(s);
+    // Small color tools: make see-through, blend two colors, and judge how light one looks (0 to 1).
     static Color Alpha(Color c, double a) => Color.FromArgb((byte)(a * 255), c.R, c.G, c.B);
     static Color Mix(Color a, Color b, double t) => Color.FromRgb(
         (byte)(a.R + (b.R - a.R) * t), (byte)(a.G + (b.G - a.G) * t), (byte)(a.B + (b.B - a.B) * t));
     static double Luma(Color c) => (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255;
 
+    /// <summary>
+    /// Fills the app's resources. Anything that uses these keys through SetResourceReference or DynamicResource
+    /// changes color at once, so no window has to be rebuilt.
+    /// </summary>
     public static void Apply(AppConfig config)
     {
         var t = All.FirstOrDefault(x => x.Id == config.Theme) ?? All[0];
@@ -45,11 +57,14 @@ public sealed record Theme(string Id, string Name, string Bar, string Bar2, stri
         Solid(ThemeKeys.Text, text);
         Solid(ThemeKeys.SubText, sub);
         Solid(ThemeKeys.Accent, accent);
+        // Dark text on a light accent and white on a dark one.
         Solid(ThemeKeys.AccentText, Luma(accent) > 0.55 ? Color.FromRgb(16, 18, 22) : Colors.White);
+        // Shades are see-through text color, so they suit dark and light themes alike.
         Solid(ThemeKeys.Card, Alpha(text, 0.06));
         Solid(ThemeKeys.Hover, Alpha(text, 0.11));
         Solid("Bar.Pressed", Alpha(text, 0.18));
         Solid(ThemeKeys.Line, Alpha(text, 0.13));
+        Solid("Bar.PillLine", Alpha(text, config.Outline ? config.OutlineStrength : 0));
         Solid("Bar.AccentSoft", Alpha(accent, 0.22));
         Solid("Bar.Flyout", surface);
         // Without blur there is nothing to soften what is behind the bar, so keep it readable.

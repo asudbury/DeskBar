@@ -12,9 +12,12 @@ namespace FocusTimer;
 public sealed class FocusTimerItem : BarItem
 {
     // Each display has its own copy of the item, so the countdown itself is static.
+    // The end is a moment in time rather than a count of ticks, so a busy PC cannot make the timer run late.
     static readonly DispatcherTimer Timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     static DateTime _end;
+    // Time left; null when the timer has not been started.
     static TimeSpan? _left;
+    // Tells the copy on each display to show the new time.
     static event Action? Changed;
 
     static FocusTimerItem() => Timer.Tick += (_, _) =>
@@ -29,6 +32,7 @@ public sealed class FocusTimerItem : BarItem
         Changed?.Invoke();
     };
 
+    // From here on, each display has its own.
     readonly TextBlock _time = Ui.Text("", 12, bold: true);
     readonly TextBlock _icon = Ui.Glyph("\uE916", 14);
     Button? _reset;
@@ -47,6 +51,7 @@ public sealed class FocusTimerItem : BarItem
         return Ui.Row(0, main, _reset);
     }
 
+    /// <summary>Starts, pauses or continues.</summary>
     void Toggle()
     {
         if (Timer.IsEnabled) Timer.Stop();
@@ -54,6 +59,7 @@ public sealed class FocusTimerItem : BarItem
         Changed?.Invoke();
     }
 
+    /// <summary>Shows the time. The reset button is only there once the timer has been started.</summary>
     void Update()
     {
         var t = _left ?? _length;
@@ -62,5 +68,6 @@ public sealed class FocusTimerItem : BarItem
         _reset!.Visibility = _left is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    // Important with a static event: without this, removed copies would stay in memory.
     public override void Dispose() { Changed -= Update; base.Dispose(); }
 }
