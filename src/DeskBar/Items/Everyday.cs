@@ -230,6 +230,25 @@ public sealed class SeparatorItem : BarItem
     }
 }
 
+/// <summary>An X that closes DeskBar. It asks first, because there is no bar left to undo a stray click.</summary>
+[BarItem("exit", "Exit DeskBar", Description = "An X that closes DeskBar, after asking", Glyph = "\uE711")]
+public sealed class ExitItem : BarItem
+{
+    public override FrameworkElement CreateView()
+    {
+        Button b = null!;
+        b = Ui.Button(Ui.Glyph("\uE711", 13), "Exit DeskBar", () => Context.ShowFlyout(b, Flyout));
+        return b;
+    }
+
+    FrameworkElement Flyout() => Ui.Column(12,
+        Ui.Text("Exit DeskBar?", 15, bold: true),
+        Ui.Text("The bar closes on every display.", 12, ThemeKeys.SubText),
+        Ui.Row(8,
+            Ui.DialogButton("Exit", () => { Context.CloseFlyout(); Application.Current.Shutdown(); }),
+            Ui.DialogButton("Cancel", Context.CloseFlyout)));
+}
+
 /// <summary>Lock, sleep, restart and shut down.</summary>
 [BarItem("power", "Power", Description = "Lock, sleep, restart or shut down", Glyph = "\uE7E8")]
 public sealed class PowerItem : BarItem

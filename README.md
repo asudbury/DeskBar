@@ -22,7 +22,7 @@ These four are on the bar when you first start:
 | Performance monitor | CPU and memory, with charts. Click it to see network speed too. |
 | Caps Lock | Says "Caps Lock ON" or "Caps Lock Off", and lights up while on. Click to switch it. Num Lock is optional. |
 
-Add more in **Settings > Items**: app launcher, open windows, next meeting, clipboard history, quick notes, Claude usage, mic mute, Slack, Microsoft Teams, now playing, volume, disk space, battery, search, show desktop, screenshot, power and separators.
+Add more in **Settings > Items**: app launcher, open windows, next meeting, clipboard history, quick notes, Claude usage, mic mute, Slack, Microsoft Teams, now playing, volume, disk space, battery, search, show desktop, screenshot, power, exit and separators.
 
 To make the text and icons larger, use **Settings > Appearance > Font size**. The bar grows to fit.
 
@@ -39,6 +39,8 @@ To hide an item and keep its settings, use its switch in **Settings > Items**. T
 **Claude usage** shows your 5-hour and weekly plan limits. It needs [Claude Code](https://code.claude.com), signed in with a Claude plan. Click it for reset times, your pace and an estimated API cost.
 
 **Next meeting** needs a calendar link (iCal or .ics). In Google Calendar it is under the calendar's settings, as "Secret address in iCal format". In Outlook on the web, publish the calendar under **Settings > Calendar > Shared calendars** and copy the ICS link.
+
+**Exit DeskBar** is an X that closes the bar on every display. It asks first.
 
 **Keyboard shortcuts** work in any app, even when the bar is hidden: `Ctrl+Shift+Alt+M` mutes or unmutes every microphone, and `Ctrl+Shift+Alt+N` opens your quick notes. Change them or turn them off in **Settings > Shortcuts**.
 
@@ -154,7 +156,3 @@ The Slack and Teams items look only at which app sent each Windows notification,
 Quick notes are saved as plain text in `notes.json` in the DeskBar folder, and stay on your PC. Do not keep passwords there.
 
 The Claude usage item asks the Claude Code installed on your PC for your limits (its `/usage` command, which uses no tokens). DeskBar does not read your sign-in. The cost estimate is worked out on your PC from the session files Claude Code keeps, and nothing from them is sent anywhere.
-
-## Credits
-
-The look was inspired by [WinRust](https://github.com/HuhDept/WinRust). DeskBar shares no code with it.
