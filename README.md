@@ -2,6 +2,8 @@
 
 A modern, modular toolbar for Windows 11 that can sit on every display. Built with C# and XAML (WPF) on .NET 10.
 
+![DeskBar showing the next meeting, notes, weather, CPU and memory, Caps Lock, the clock, settings and exit](docs/images/bar.png)
+
 DeskBar runs next to the Windows taskbar. It replaces nothing in Windows and does not need administrator rights.
 
 ## What it does
@@ -23,6 +25,8 @@ These four are on the bar when you first start:
 | Caps Lock | Says "Caps Lock ON" or "Caps Lock Off", and lights up while on. Click to switch it. Num Lock is optional. |
 
 Add more in **Settings > Items**: app launcher, open windows, next meeting, clipboard history, quick notes, Claude usage, mic mute, Slack, Microsoft Teams, now playing, volume, disk space, battery, search, show desktop, screenshot, power, exit and separators.
+
+![The panels that open from the weather, the clock and quick notes](docs/images/panels.png)
 
 To make the text and icons larger, use **Settings > Appearance > Font size**. The bar grows to fit.
 
@@ -47,6 +51,12 @@ To hide an item and keep its settings, use its switch in **Settings > Items**. T
 **Alerts** are Windows notifications, so Do Not Disturb silences them. Next meeting tells you 5 minutes before a meeting starts; click the alert to join. Claude usage tells you when a limit passes 80% and 95%. Change or turn off either in the item's settings.
 
 To arrange the bar, drag items in **Settings > Items**, or right-click an item on the bar.
+
+![Settings, Items: each item has buttons for the displays it is on, a switch, options and remove](docs/images/settings-items.png)
+
+Choose a theme, an accent color and the size in **Settings > Appearance**:
+
+![Settings, Appearance: ten themes, accent colors and sliders for size and opacity](docs/images/settings-appearance.png)
 
 ## Get started
 
