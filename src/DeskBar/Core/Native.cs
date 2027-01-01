@@ -68,6 +68,9 @@ static class Native
     [DllImport("user32")] public static extern short GetKeyState(int key);
     [DllImport("user32")] static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
     [DllImport("powrprof")] public static extern bool SetSuspendState(bool hibernate, bool force, bool disableWake);
+    // Continuous makes the request last; on its own it withdraws the earlier one.
+    public const uint ES_SYSTEM_REQUIRED = 1, ES_DISPLAY_REQUIRED = 2, ES_CONTINUOUS = 0x80000000;
+    [DllImport("kernel32")] public static extern uint SetThreadExecutionState(uint flags);
     [DllImport("user32")] static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WINCOMPATTRDATA data);
     [DllImport("dwmapi")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int v, int size);
     [DllImport("dwmapi")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int v, int size);

@@ -24,7 +24,7 @@ These four are on the bar when you first start:
 | Performance monitor | CPU and memory, with charts. Click it to see network speed too. |
 | Caps Lock | Says "Caps Lock ON" or "Caps Lock Off", and lights up while on. Click to switch it. Num Lock is optional. |
 
-Add more in **Settings > Items**: app launcher, open windows, next meeting, clipboard history, quick notes, Claude usage, mic mute, Slack, Microsoft Teams, now playing, volume, disk space, battery, search, show desktop, screenshot, power, exit and separators.
+Add more in **Settings > Items**: app launcher, open windows, next meeting, clipboard history, quick notes, Claude usage, mic mute, keep awake, Slack, Microsoft Teams, now playing, volume, disk space, battery, search, show desktop, screenshot, power, exit and separators.
 
 ![The panels that open from the weather, the clock and quick notes](docs/images/panels.png)
 
@@ -37,6 +37,8 @@ To hide an item and keep its settings, use its switch in **Settings > Items**. T
 **Quick notes** is a list for notes and to-dos. Click it, type and press Enter. Tick a note when it is done, or click its text to change it.
 
 **Mic mute** mutes every connected microphone with one click, not only the one Windows uses by default. Red means muted. "Live" means an app is recording; point at it to see which. Closing DeskBar leaves the microphones as they are.
+
+**Keep awake** stops the PC from going to sleep by itself, for 30 minutes, 1 hour, 2 hours, until 17:00 or until you turn it off. You can change the 17:00 in the item's settings. The screen stays on too, unless you change that there. Closing the lid or choosing Sleep still works, and your organization's policies may still lock the PC. It turns off when you close DeskBar or take the item off the bar.
 
 **Slack** and **Microsoft Teams** count the notifications waiting in Windows, and clicking opens the app and clears the count. This is not the same as unread messages: muted channels, and apps whose Windows notifications are off, do not count.
 
